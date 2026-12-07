@@ -150,8 +150,17 @@ export async function run() {
     );
   }
 
+  let targetRepo = github.context.repo;
+  if (config.targetRepo) {
+    const parts = config.targetRepo.split('/').map(part => part.trim());
+    if (parts.length !== 2 || parts.some(part => !part)) {
+      throw new Error('Invalid `target_repo` input. Expected the format `owner/repo`.');
+    }
+    targetRepo = { owner: parts[0]!, repo: parts[1]! };
+  }
+
   const platformContext = {
-    repo: github.context.repo,
+    repo: targetRepo,
     issue: { number: issueNumber },
     eventName: github.context.eventName,
     payload,

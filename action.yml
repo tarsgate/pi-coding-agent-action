@@ -150,6 +150,11 @@ inputs:
     required: false
     default: ''
 
+  target_repo:
+    description: 'Repository to target in owner/repo format (e.g. octo-org/octo-repo). Defaults to the repository running this workflow. The github_token must have permission to access and comment on the target repository.'
+    required: false
+    default: ''
+
   update_comment:
     description: 'Whether to update/overwrite the bot''s previous comment on the issue/PR instead of creating a new one.'
     required: false

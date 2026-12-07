@@ -202,7 +202,7 @@ jobs:
 
 ### On-Demand Issue or PR Runs (`workflow_dispatch`)
 
-Use the `pr_number` or `issue_number` input to run the agent against a specific pull request or issue on demand, without requiring a comment-triggering event. This is ideal for manual runs from the GitHub Actions "Run workflow" button or from other automation pipelines. If both inputs are set, `pr_number` takes precedence.
+Use the `pr_number` or `issue_number` input to run the agent against a specific pull request or issue on demand, without requiring a comment-triggering event. This is ideal for manual runs from the GitHub Actions "Run workflow" button or from other automation pipelines. If both inputs are set, `pr_number` takes precedence. To target an item in another repository, set `target_repo` to `owner/repo` and provide a `github_token` that can access and comment on that repository. The checkout remains the workflow repository; `target_repo` selects the repository for API operations and comments.
 
 When `pr_number` is provided:
 
@@ -250,6 +250,8 @@ jobs:
           model: ${{ vars.MODEL }}
           token: ${{ secrets.API_KEY }}
           pr_number: ${{ inputs.pr_number }}
+          # Optional: target a different repository
+          target_repo: octo-org/other-repo
           prompt: ${{ inputs.instruction }}
 ```
 
@@ -999,6 +1001,7 @@ Set `cache_warming: off` to disable warming entirely. Warming requires a known c
 | `share_gist_token`             | Token used to create the shared gist. Opengist access token (`og_…`, `gist:write` scope) for `opengist` (required — no `github_token` fallback); optional GitHub PAT for the `github` provider (falls back to `github_token`)                                                                                                                                                                               | No       | -                         |
 | `share_gist_expiration`        | Time-to-live for shared gists (`opengist` provider only): `1hour`, `12hours`, `1day`, `7days`, `15days`, or `never`. Defaults to `7days`                                                                                                                                                                                                                                                                    | No       | `7days`                   |
 | `server_url`                   | Override the forge server URL (e.g. `https://git.example.com`) when the runner-advertised `GITHUB_SERVER_URL` points at an internally-reachable host (e.g. `http://localhost:3000` on a Forgejo runner behind Docker). Affects user-facing links (commits, PRs, action runs) only — the API client keeps using the runner's `GITHUB_API_URL`, and platform selection is controlled by the `platform` input. | No       | -                         |
+| `target_repo`                  | Repository to target for issue/PR API operations and final comments, in `owner/repo` format. Defaults to the workflow repository. The token must have access to the target repository                                                                                                                                                                                                                           | No       | -                         |
 | `thinking_level`               | Model thinking level                                                                                                                                                                                                                                                                                                                                                                                        | No       | off                       |
 | `token`                        | Provider API token. Required for most providers, but can be omitted when using providers that support alternative auth mechanisms (e.g., `google-vertex` with Application Default Credentials)                                                                                                                                                                                                              | No       | -                         |
 | `trigger`                      | Trigger phrase used to invoke the action                                                                                                                                                                                                                                                                                                                                                                    | No       | /pi                       |
