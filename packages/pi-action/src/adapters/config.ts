@@ -324,6 +324,7 @@ export function gatherActionsConfig(): PiConfig {
   const promptInput = core.getInput('prompt');
   const thinkingLevel = core.getInput('thinking_level') ?? 'off';
   const baseUrl = core.getInput('base_url') || undefined;
+  const targetRepo = core.getInput('target_repo').trim() || undefined;
 
   // --- Optional list inputs ----------------------------------------------
   const extensions = parseStringListInput(core.getInput('extensions'), '\n');
@@ -416,6 +417,7 @@ export function gatherActionsConfig(): PiConfig {
     token,
     thinkingLevel,
     promptInput,
+    ...(targetRepo ? { targetRepo } : {}),
     ...(extensions?.length ? { extensions } : {}),
     loadBuiltinExtensions,
     ...(loadedTools ? { loadedTools } : {}),
