@@ -343,6 +343,15 @@ describe('gatherActionsConfig', () => {
       expect(gatherActionsConfig().issueNumber).toBeUndefined();
     });
 
+    test('parses target_repo when provided', () => {
+      mockCore({ target_repo: ' octo-org/other-repo ' });
+      expect(gatherActionsConfig().targetRepo).toBe('octo-org/other-repo');
+    });
+
+    test('omits targetRepo when target_repo is empty', () => {
+      expect(gatherActionsConfig().targetRepo).toBeUndefined();
+    });
+
     test('does not auto-enable exportSessionHtml at config time (orchestrator responsibility)', () => {
       mockCore({ share_session: 'true', export_session_html: 'false' });
       const config = gatherActionsConfig();

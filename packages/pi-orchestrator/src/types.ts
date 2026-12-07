@@ -350,6 +350,11 @@ export interface PiConfig extends DiffConfig {
   /** Working directory. Defaults to `process.cwd()`. */
   cwd?: string;
   /**
+   * Repository to target for issue/PR operations, in `owner/repo` format.
+   * When omitted, the repository is taken from the triggering workflow context.
+   */
+  targetRepo?: string;
+  /**
    * Explicit pull request number for workflow_dispatch support.
    *
    * When provided, the action targets the specified PR instead of deriving
