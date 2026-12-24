@@ -784,7 +784,7 @@ For a provider you sign in to with Pi's `/login`, use `auth` instead of `token`.
     auth: ${{ secrets.OPENAI_AUTH_FRAGMENT }}
 ```
 
-Pi can refresh the access token during the run. The action keeps credentials in memory: it does not change the runner's `auth.json` or update the GitHub secret. If the provider rotates or revokes the refresh token, sign in again and replace the secret before the next run. Avoid sharing rotating credentials between concurrent runs or with your local session.
+Pi can refresh the access token during the run. The action keeps credentials in memory: it does not change the runner's `auth.json` or update the GitHub secret. If Pi receives a different refresh token during a run, the action emits an `[auth]` warning in the workflow log without printing either token. The current run can continue, but before the next run, sign in again with `/login` and replace the secret used by `auth`. Revocation outside the run cannot trigger this warning. Avoid sharing rotating credentials between concurrent runs or with your local session.
 
 ### Using Outputs in Downstream Jobs
 

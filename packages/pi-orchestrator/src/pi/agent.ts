@@ -18,11 +18,8 @@ import {
   SessionManager,
   SettingsManager,
 } from '@earendil-works/pi-coding-agent';
-import {
-  clampThinkingLevel,
-  getSupportedThinkingLevels,
-  InMemoryCredentialStore,
-} from '@earendil-works/pi-ai';
+import { clampThinkingLevel, getSupportedThinkingLevels } from '@earendil-works/pi-ai';
+import { RunOAuthCredentialStore } from './oauth-credential-store';
 import { buildResourceLoaderOptions } from './resource-loader';
 import { getPiVersion } from '../version';
 
@@ -167,8 +164,11 @@ export class Agent {
     const { provider, oauthCredential } = this.config;
     if (oauthCredential) {
       // Let the provider refresh OAuth tokens normally, without persisting a CI secret.
-      const credentials = new InMemoryCredentialStore();
-      await credentials.modify(provider, () => Promise.resolve(oauthCredential));
+      const credentials = await RunOAuthCredentialStore.create(
+        provider,
+        oauthCredential,
+        this.logger
+      );
       this.modelRuntime = await ModelRuntime.create({ credentials });
     } else {
       this.modelRuntime = await ModelRuntime.create();
