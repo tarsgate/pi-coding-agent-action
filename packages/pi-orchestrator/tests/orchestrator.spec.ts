@@ -614,6 +614,40 @@ describe('ActionOrchestrator', () => {
   });
 
   describe('session-level error handling (PromptResult.error)', () => {
+    const rejectedGrant =
+      'OAuth refresh failed for openai: OpenAI OAuth token request failed (400): {\n  "error": "invalid_grant"\n}';
+
+    test.each(['returned', 'thrown'])(
+      'shows recovery steps beside a %s OpenAI invalid_grant error',
+      async mode => {
+        if (mode === 'returned') {
+          setAgentRunResult(mockPiAgent, { error: rejectedGrant });
+          await createOrchestrator({ provider: 'openai' }).execute();
+        } else {
+          setAgentRunError(mockPiAgent, new Error(rejectedGrant));
+          await expect(createOrchestrator({ provider: 'openai' }).execute()).rejects.toThrow(
+            '/login for OpenAI'
+          );
+        }
+        const [text] = getFinalCommentCall(mockGit);
+        expect(text).toContain(`${rejectedGrant}\n\nRun Pi’s /login for OpenAI again`);
+        expect(text).toContain('separate Pi profile dedicated to CI');
+        expect(mockOutputSink.setOutput).toHaveBeenCalledWith('response', text);
+        expect(mockOutputSink.setFailed).toHaveBeenCalledWith(
+          expect.objectContaining({ message: expect.stringContaining('/login for OpenAI') })
+        );
+      }
+    );
+
+    test.each([
+      'OAuth refresh failed for openai: network timeout',
+      'OAuth refresh failed for another-provider: invalid_grant',
+    ])('leaves unrelated errors unchanged: %s', async error => {
+      setAgentRunResult(mockPiAgent, { error });
+      await createOrchestrator().execute();
+      expect(mockOutputSink.setFailed).toHaveBeenCalledWith(new Error(error));
+    });
+
     test('posts error comment when session ends with quota error', async () => {
       const sessionError =
         '429 Usage limit reached for 5 hour. Your limit will reset at 2026-06-02 19:05:44';

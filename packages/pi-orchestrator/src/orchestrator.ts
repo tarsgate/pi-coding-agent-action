@@ -51,6 +51,14 @@ export function buildSessionErrorBody(result: string, error: string): string {
     : `❌ Agent session ended with error: ${error}`;
 }
 
+/** Keep the SDK error intact and add recovery steps only for a rejected OpenAI OAuth grant. */
+function withGrantRecoveryHint(message: string): string {
+  if (!message.includes('OAuth refresh failed for openai:') || !/\binvalid_grant\b/.test(message)) {
+    return message;
+  }
+  return `${message}\n\nRun Pi’s /login for OpenAI again, preferably in a separate Pi profile dedicated to CI so your everyday session won’t refresh the same credential. If you use the \`auth\` input, replace its secret with the fresh OpenAI entry from auth.json before retrying.`;
+}
+
 /**
  * Orchestrates the Pi agent execution flow.
  *
@@ -119,7 +127,13 @@ export class ActionOrchestrator {
       await this.runSessionShare();
 
       if (error) {
-        await this.handleSessionError(error, resultBody, startTime, reaction, sessionStats);
+        await this.handleSessionError(
+          withGrantRecoveryHint(error),
+          resultBody,
+          startTime,
+          reaction,
+          sessionStats
+        );
         return;
       }
 
@@ -132,8 +146,11 @@ export class ActionOrchestrator {
       const finalBody = buildSessionSuccessBody(resultBody);
       await this.finalize(finalBody, this.config, startTime, reaction, sessionStats, true);
     } catch (e) {
-      await this.handleUncaughtError(e, startTime, reaction, pi);
-      throw e;
+      const message = e instanceof Error ? e.message : String(e);
+      const explained = withGrantRecoveryHint(message);
+      const failure = explained === message ? e : new Error(explained, { cause: e });
+      await this.handleUncaughtError(failure, startTime, reaction, pi);
+      throw failure;
     } finally {
       this.disposeAgentBestEffort(pi);
     }
