@@ -11,6 +11,7 @@ import * as core from '@actions/core';
 import * as github from '@actions/github';
 import { bedrockProviderModule } from '@earendil-works/pi-ai/bedrock-provider';
 import { setBedrockProviderModule } from '@earendil-works/pi-ai/compat';
+import { registerLazyOAuthFlows } from '@earendil-works/pi-ai/lazy-oauth';
 import { ActionOrchestrator } from '@alexanderfortin/pi-orchestrator';
 import { RealCoreAdapter } from './adapters/core-adapter';
 import { RealGitAdapter } from './adapters/git-adapter';
@@ -82,6 +83,9 @@ export async function run() {
   // Register the bedrock provider statically so the SDK's lazy-loading
   // mechanism doesn't try to dynamically import a non-existent file.
   ensureBedrockProviderRegistered();
+  // Use literal imports so esbuild includes the OAuth flows in dist/index.js.
+  // The SDK default looks for sibling files such as ./openai-chatgpt.js instead.
+  registerLazyOAuthFlows();
 
   const coreAdapter = new RealCoreAdapter();
   const config = gatherActionsConfig();
