@@ -77,6 +77,45 @@ describe('gatherActionsConfig', () => {
     });
   });
 
+  describe('provider OAuth authentication', () => {
+    const entry = {
+      type: 'oauth',
+      access: 'private-access',
+      refresh: 'private-refresh',
+      expires: 1,
+      clientId: 'client',
+      scopes: ['offline_access'],
+    };
+    const auth = JSON.stringify({ anthropic: entry });
+
+    test.each([auth, auth.slice(1, -1)])('preserves the OAuth entry and masks its tokens', raw => {
+      mockCore({ auth: raw, token: '' });
+      expect(gatherActionsConfig().oauthCredential).toEqual(entry);
+      expect(coreMock.setSecret).toHaveBeenCalledWith(entry.access);
+      expect(coreMock.setSecret).toHaveBeenCalledWith(entry.refresh);
+    });
+
+    test('rejects competing token and auth inputs', () => {
+      mockCore({ auth });
+      expect(() => gatherActionsConfig()).toThrow('not both');
+    });
+
+    test.each([
+      'private-access bad JSON',
+      'null',
+      '[]',
+      '{}',
+      JSON.stringify({ other: entry }),
+      JSON.stringify({ anthropic: entry, other: entry }),
+      JSON.stringify({ anthropic: { type: 'api_key', key: 'private-access' } }),
+      JSON.stringify({ anthropic: { ...entry, refresh: '' } }),
+      JSON.stringify({ anthropic: { ...entry, expires: 'tomorrow' } }),
+    ])('rejects invalid auth without including credentials in the error', raw => {
+      mockCore({ auth: raw, token: '' });
+      expect(() => gatherActionsConfig()).toThrow(/^Invalid `auth`:(?!.*private-)/);
+    });
+  });
+
   describe('default values', () => {
     test('loadBuiltinExtensions defaults to true', () => {
       const config = gatherActionsConfig();

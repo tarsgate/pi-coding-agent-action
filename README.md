@@ -760,6 +760,32 @@ The `token` input is optional and the action auth could also be specified as env
 
 Examples in this documentation tend to favour `input` because is more consistent with GitHub environment variables/secrets and lets configure the LLM completely via the web admin interface without the need for patching workflow yaml files.
 
+#### OAuth subscriptions (`auth` input)
+
+For a provider you sign in to with Pi's `/login`, use `auth` instead of `token`. Copy **only that provider's entry** from your local `~/.pi/agent/auth.json` into a GitHub Actions secret (for example, `OPENAI_AUTH_FRAGMENT`). Keep all provider-specific fields, such as `clientId` and `scopes`. The key must match the workflow's `provider` input:
+
+```json
+{
+  "openai": {
+    "type": "oauth",
+    "access": "<access token>",
+    "refresh": "<refresh token>",
+    "expires": 1795536568422
+  }
+}
+```
+
+```yaml
+- uses: shaftoe/pi-coding-agent-action@v2
+  with:
+    github_token: ${{ secrets.GITHUB_TOKEN }}
+    provider: openai
+    model: gpt-5.4
+    auth: ${{ secrets.OPENAI_AUTH_FRAGMENT }}
+```
+
+Pi can refresh the access token during the run. The action keeps credentials in memory: it does not change the runner's `auth.json` or update the GitHub secret. If the provider rotates or revokes the refresh token, sign in again and replace the secret before the next run. Avoid sharing rotating credentials between concurrent runs or with your local session.
+
 ### Using Outputs in Downstream Jobs
 
 Use `outputs.<job-id>.outputs.<name>` to pass action outputs to another step or another job in the same workflow. For example, you can have Pi generate release notes in one job and then create a release in another:
@@ -1003,6 +1029,7 @@ Set `cache_warming: off` to disable warming entirely. Warming requires a known c
 | `server_url`                   | Override the forge server URL (e.g. `https://git.example.com`) when the runner-advertised `GITHUB_SERVER_URL` points at an internally-reachable host (e.g. `http://localhost:3000` on a Forgejo runner behind Docker). Affects user-facing links (commits, PRs, action runs) only — the API client keeps using the runner's `GITHUB_API_URL`, and platform selection is controlled by the `platform` input. | No       | -                         |
 | `target_repo`                  | Repository to target for issue/PR API operations and final comments, in `owner/repo` format. Defaults to the workflow repository. The token must have access to the target repository                                                                                                                                                                                                                       | No       | -                         |
 | `thinking_level`               | Model thinking level                                                                                                                                                                                                                                                                                                                                                                                        | No       | off                       |
+| `auth`                         | OAuth alternative to `token`: the selected provider's entry from Pi's `auth.json`, supplied as a secret. See [OAuth subscriptions](#oauth-subscriptions-auth-input). | No | - |
 | `token`                        | Provider API token. Required for most providers, but can be omitted when using providers that support alternative auth mechanisms (e.g., `google-vertex` with Application Default Credentials)                                                                                                                                                                                                              | No       | -                         |
 | `trigger`                      | Trigger phrase used to invoke the action                                                                                                                                                                                                                                                                                                                                                                    | No       | /pi                       |
 | `update_comment`               | Whether to update/overwrite the bot's previous comment on the issue/PR instead of creating a new one. Useful for reducing noise on incremental commits (e.g. auto-review on `pull_request: [opened, synchronize]`)                                                                                                                                                                                          | No       | `false`                   |

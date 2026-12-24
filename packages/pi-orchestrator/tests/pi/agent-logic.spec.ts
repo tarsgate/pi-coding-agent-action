@@ -189,6 +189,30 @@ describe('Agent', () => {
       expect(result).toBe(agent);
     });
 
+    test('resolves a subscription credential as OAuth rather than a runtime API key', async () => {
+      const agent = new Agent(mockCoreAdapter as any, mockPlatformProvider, {
+        ...defaultAgentConfig,
+        provider: 'openai',
+        model: 'gpt-5.4',
+        token: '',
+        refreshModelCatalog: false,
+        oauthCredential: {
+          type: 'oauth',
+          access: 'test-access',
+          refresh: 'test-refresh',
+          expires: Date.now() + 3_600_000,
+        },
+      });
+      try {
+        await agent.ready();
+        const runtime = agent['modelRuntime'];
+        expect(runtime.isUsingOAuth('openai')).toBe(true);
+        expect((await runtime.getAuth('openai'))?.auth.apiKey).toBe('test-access');
+      } finally {
+        agent.dispose();
+      }
+    });
+
     test('refreshes the model catalog at startup by default', async () => {
       const refreshSpy = vi
         .spyOn(ModelRuntime.prototype, 'refresh')

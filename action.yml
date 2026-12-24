@@ -21,6 +21,10 @@ inputs:
     description: 'API token for the LLM provider. Required for most providers, but can be omitted when using providers that support alternative auth mechanisms (e.g. google-vertex with Application Default Credentials).'
     required: false
 
+  auth:
+    description: 'OAuth alternative to token. Supply the selected provider entry from Pi auth.json as a secret; do not set both auth and token.'
+    required: false
+
   thinking_level:
     description: 'Thinking level (e.g. off, low, medium, high, etc.)'
     required: false

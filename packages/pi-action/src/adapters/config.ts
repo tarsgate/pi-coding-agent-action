@@ -156,6 +156,54 @@ function isJsonObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** Read only the selected provider's OAuth entry; never include secret input in errors. */
+function readProviderAuth(provider: string, token: string): PiConfig['oauthCredential'] {
+  const raw = core.getInput('auth');
+  if (!raw) {
+    return undefined;
+  }
+  // Agent tools and their subprocesses don't need the original input.
+  delete process.env.INPUT_AUTH;
+  if (token) {
+    throw new Error('Specify either `auth` (OAuth) or `token` (API key), not both.');
+  }
+
+  let parsed: unknown;
+  try {
+    // Accept a complete object or a single member copied out of auth.json.
+    parsed = JSON.parse(raw.startsWith('"') ? `{${raw}}` : raw);
+  } catch {
+    throw new Error('Invalid `auth`: expected a JSON object keyed by provider.');
+  }
+  if (
+    !isJsonObject(parsed) ||
+    Object.keys(parsed).length !== 1 ||
+    !Object.hasOwn(parsed, provider)
+  ) {
+    throw new Error('Invalid `auth`: supply only the auth.json entry matching `provider`.');
+  }
+  const entry = parsed[provider];
+  if (!isJsonObject(entry) || entry.type !== 'oauth') {
+    throw new Error('Invalid `auth`: expected an OAuth entry (use `token` for API keys).');
+  }
+  const { access, refresh, expires } = entry;
+  if (
+    typeof access !== 'string' ||
+    !access.trim() ||
+    typeof refresh !== 'string' ||
+    !refresh.trim() ||
+    typeof expires !== 'number' ||
+    !Number.isFinite(expires)
+  ) {
+    throw new Error(
+      'Invalid `auth`: expected access and refresh tokens and a numeric expires timestamp.'
+    );
+  }
+  core.setSecret(access);
+  core.setSecret(refresh);
+  return { ...entry, type: 'oauth', access, refresh, expires };
+}
+
 /** Parse the raw input as a JSON object or throw a descriptive error. */
 function parseMcpJson(raw: string): Record<string, unknown> {
   let parsed: unknown;
@@ -316,7 +364,8 @@ export function gatherActionsConfig(): PiConfig {
 
   validateRequiredInputs(provider, model);
 
-  if (!token) {
+  const oauthCredential = readProviderAuth(provider, token);
+  if (!token && !oauthCredential) {
     core.debug('[config] No token provided — relying on provider-side auth (e.g. ADC)');
   }
 
@@ -415,6 +464,7 @@ export function gatherActionsConfig(): PiConfig {
     provider,
     model,
     token,
+    ...(oauthCredential ? { oauthCredential } : {}),
     thinkingLevel,
     promptInput,
     ...(targetRepo ? { targetRepo } : {}),

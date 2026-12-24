@@ -18,7 +18,11 @@ import {
   SessionManager,
   SettingsManager,
 } from '@earendil-works/pi-coding-agent';
-import { clampThinkingLevel, getSupportedThinkingLevels } from '@earendil-works/pi-ai';
+import {
+  clampThinkingLevel,
+  getSupportedThinkingLevels,
+  InMemoryCredentialStore,
+} from '@earendil-works/pi-ai';
 import { buildResourceLoaderOptions } from './resource-loader';
 import { getPiVersion } from '../version';
 
@@ -160,7 +164,15 @@ export class Agent {
     // AuthStorage + ModelRegistry pair). ModelRuntime.create() is async
     // (it refreshes the model catalog), so initialisation happens here in
     // ready() rather than in the constructor.
-    this.modelRuntime = await ModelRuntime.create();
+    const { provider, oauthCredential } = this.config;
+    if (oauthCredential) {
+      // Let the provider refresh OAuth tokens normally, without persisting a CI secret.
+      const credentials = new InMemoryCredentialStore();
+      await credentials.modify(provider, () => Promise.resolve(oauthCredential));
+      this.modelRuntime = await ModelRuntime.create({ credentials });
+    } else {
+      this.modelRuntime = await ModelRuntime.create();
+    }
 
     if (this.config.token) {
       this.logger.debug(`[auth] Setting api_key token for ${this.config.provider} provider`);
@@ -175,7 +187,7 @@ export class Agent {
     }
 
     // Fetch the latest model catalog from pi.dev so models newer than the bundled SDK resolve.
-    // Must run after the API key is set: the SDK only fetches catalogs for providers that have a credential.
+    // Must run after authentication is configured: the SDK only fetches catalogs for providers that have a credential.
     // The SDK skips the network when PI_OFFLINE is set.
     if (this.config.refreshModelCatalog === false) {
       this.logger.debug('[models] Skipping model catalog refresh (refresh_model_catalog=false)');

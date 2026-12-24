@@ -5,6 +5,7 @@
  * to enable dependency injection and unit testing of orchestration logic.
  */
 
+import type { OAuthCredential } from '@earendil-works/pi-ai';
 import type { Temporal } from '@js-temporal/polyfill';
 import type { CacheWarmingMode, McpServerConfig } from '@earendil-works/pi-coding-agent';
 import type { CreateReactionType, PlatformProvider } from './platform';
@@ -261,6 +262,8 @@ export interface PiConfig extends DiffConfig {
   provider: string;
   model: string;
   token: string;
+  /** Run-scoped OAuth credential for `provider`, as an alternative to `token`. */
+  oauthCredential?: OAuthCredential;
   thinkingLevel: string;
   promptInput: string;
   extensions?: string[];
