@@ -1,6 +1,6 @@
-name: Develop CI
+name: Dist generation
 
-# Single, fully-gated pipeline for every push to `develop`:
+# Gated pipeline for pushes to any branch:
 #
 #   validate + unit tests + coverage ─┐
 #   e2e tests                         ─┤  (all green?)
@@ -11,12 +11,12 @@ name: Develop CI
 #                              commit + push          commit + push
 #
 # Both `rebuild-dist` and `update-readme` only run once tests + e2e + fallow
-# are green, so a broken `develop` never ships a new `dist/`. Commits use
+# are green, then push changes back to the triggering branch. Commits use
 # `[skip ci]` so they don't retrigger this workflow.
 
 on:
   push:
-    branches: [develop]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ permissions:
   security-events: write
 
 concurrency:
-  group: develop-pipeline
+  group: dist-generation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -46,6 +46,7 @@ jobs:
 
   rebuild-dist:
     name: Rebuild dist
+    if: github.ref_type == 'branch' && !github.event.deleted
     needs: [build-test-coverage, fallow]
     uses: ./.github/workflows/rebuild-dist.yml
     secrets: inherit
@@ -88,5 +89,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git commit --no-verify -m "chore: update README deps [skip ci]"
-          git pull --rebase origin develop --autostash
-          git push origin develop
+          git pull --rebase --autostash origin "$GITHUB_REF"
+          git push origin "HEAD:$GITHUB_REF"

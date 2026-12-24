@@ -109,7 +109,7 @@ export interface DistBuildProvenance {
  *
  * The `chore(dist)` scope is deliberately a non-releasable type for
  * `@semantic-release/commit-analyzer` (it will never itself trigger a release),
- * and `[skip ci]` prevents the push from retriggering the develop pipeline.
+ * and `[skip ci]` prevents the push from retriggering dist generation.
  *
  * The body records the exact source SHA, branch, and bundled Pi SDK version so
  * that `git log -- dist/` alone reconstructs the build provenance.

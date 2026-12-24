@@ -12,7 +12,7 @@
  * Pure logic lives in `readme-deps.ts` (unit-tested in
  * `scripts/tests/update-readme-deps.spec.ts`).
  *
- * Wired into the `update-readme` job in .github/workflows/develop.yml so the
+ * Wired into the `update-readme` job in .github/workflows/dist-generation.yml so the
  * section is refreshed whenever dist/ is rebuilt on develop.
  *
  * Usage: pnpm run update-readme

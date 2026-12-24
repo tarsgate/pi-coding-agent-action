@@ -92,7 +92,7 @@ This build bundles the [Pi SDK](https://www.npmjs.com/package/@earendil-works/pi
 
 <!-- DEPS_TABLE_END -->
 
-> _This table is auto-updated by the [`develop.yml`](./.github/workflows/develop.yml) workflow whenever dependencies change._
+> _This table is auto-updated by the [Dist generation](./.github/workflows/dist-generation.yml) workflow whenever dependencies change._
 
 > [!NOTE]
 > If you don't want to use latest and greatest dependencies, pin the action to a specific release, e.g. `uses: shaftoe/pi-coding-agent-action@v2.0.0`
@@ -1134,7 +1134,9 @@ The project uses a `develop` → `v2` branching strategy with **fast-forward pro
 
 #### Branches
 
-- **`develop`** — default branch; all PRs target it. Every push runs [develop.yml](./.github/workflows/develop.yml): `validate` + unit tests + **e2e** + [Fallow](https://docs.fallow.tools/). Only when all of those are green does it rebuild `dist/` — committing a provenance message of the form `chore(dist): rebuild X.Y.Z-develop.<sha>` (recording the source SHA and bundled Pi SDK version) — and refresh README deps. Both auto-commits use `[skip ci]`.
+Pushes to any branch run [Dist generation](./.github/workflows/dist-generation.yml): `validate`, unit tests, **e2e** tests, and [Fallow](https://docs.fallow.tools/). Once those checks pass, CI rebuilds `dist/` and refreshes README dependency versions. It commits changes back to the same branch with `[skip ci]`. The dist commit records the source SHA and bundled Pi SDK version.
+
+- **`develop`** — default branch; all PRs target it.
 - **`v2`** — release branch. It only ever advances via `git merge --ff-only` from `develop`. [release.yml](./.github/workflows/release.yml) runs the e2e gate, then `semantic-release` (version bump + clean `dist/` + tag + GitHub release), and finally fast-forwards the release commit **back into `develop`** so the two branches stay equal.
 
 #### Cutting a release
