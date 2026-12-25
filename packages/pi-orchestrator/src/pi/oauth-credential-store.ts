@@ -9,7 +9,8 @@ export class RunOAuthCredentialStore extends InMemoryCredentialStore {
   private constructor(
     private readonly provider: string,
     private readonly initialRefresh: string,
-    private readonly logger: Pick<Logger, 'warning'>
+    private readonly logger: Pick<Logger, 'warning'>,
+    private readonly onCredential?: (credential: OAuthCredential) => void
   ) {
     super();
   }
@@ -17,9 +18,10 @@ export class RunOAuthCredentialStore extends InMemoryCredentialStore {
   static async create(
     provider: string,
     credential: OAuthCredential,
-    logger: Pick<Logger, 'warning'>
+    logger: Pick<Logger, 'warning'>,
+    onCredential?: (credential: OAuthCredential) => void
   ): Promise<RunOAuthCredentialStore> {
-    const store = new RunOAuthCredentialStore(provider, credential.refresh, logger);
+    const store = new RunOAuthCredentialStore(provider, credential.refresh, logger, onCredential);
     await store.modify(provider, () => Promise.resolve(credential));
     return store;
   }
@@ -28,12 +30,12 @@ export class RunOAuthCredentialStore extends InMemoryCredentialStore {
     ...[provider, update, options]: Parameters<InMemoryCredentialStore['modify']>
   ): Promise<Credential | undefined> {
     const stored = await super.modify(provider, update, options);
-    if (
-      !this.warned &&
-      provider === this.provider &&
-      stored?.type === 'oauth' &&
-      stored.refresh !== this.initialRefresh
-    ) {
+    if (provider !== this.provider || stored?.type !== 'oauth') {
+      return stored;
+    }
+    if (this.onCredential) {
+      this.onCredential(stored);
+    } else if (!this.warned && stored.refresh !== this.initialRefresh) {
       this.warned = true;
       this.logger.warning(
         `[auth] ${this.provider} rotated its OAuth refresh token. The workflow secret was not updated. ` +

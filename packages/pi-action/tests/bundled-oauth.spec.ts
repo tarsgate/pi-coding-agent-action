@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,9 +7,11 @@ import { expect, test } from 'vitest';
 
 // Exercise the deployed entry point, not the SDK in node_modules: only the
 // bundle has to resolve the lazy flow without openai-chatgpt.js beside it.
-test('bundled action refreshes an expired OpenAI credential', () => {
+test.each([true, false])('bundled OAuth: expired=%s', expired => {
   const dist = fileURLToPath(new URL('../../../dist/index.js', import.meta.url));
   const cwd = mkdtempSync(join(tmpdir(), 'pi-bundled-oauth-'));
+  const output = join(cwd, 'output');
+  writeFileSync(output, '');
   try {
     const result = spawnSync(
       process.execPath,
@@ -33,6 +35,8 @@ test('bundled action refreshes an expired OpenAI credential', () => {
         timeout: 12_000,
         env: {
           HOME: cwd,
+          RUNNER_TEMP: cwd,
+          GITHUB_OUTPUT: output,
           PATH: process.env.PATH,
           PI_OFFLINE: '1',
           PI_CODING_AGENT_DIR: join(cwd, 'agent'),
@@ -49,7 +53,7 @@ test('bundled action refreshes an expired OpenAI credential', () => {
               type: 'oauth',
               access: 'test-access',
               refresh: 'test-refresh',
-              expires: 1,
+              expires: expired ? 1 : Date.now() + 86_400_000,
               clientId: 'test-client',
             },
           }),
@@ -61,9 +65,24 @@ test('bundled action refreshes an expired OpenAI credential', () => {
     }
     // The later model call is intentionally rejected. Rotation proves that the
     // bundled refresh implementation loaded and processed our token response.
-    expect(result.stdout + result.stderr).toContain(
-      '[auth] openai rotated its OAuth refresh token'
-    );
+    const outputs = readFileSync(output, 'utf8');
+    const logs = result.stdout + result.stderr;
+    expect(outputs + logs).not.toMatch(/new-access|new-refresh/);
+    if (expired) {
+      const file = /^refreshed_auth_path<<[^\n]+\n([^\n]+)/m.exec(outputs)?.[1];
+      expect(file).toBeDefined();
+      expect(statSync(file!).mode & 0o777).toBe(0o600);
+      expect(JSON.parse(readFileSync(file!, 'utf8'))).toEqual({
+        openai: expect.objectContaining({
+          type: 'oauth',
+          access: 'new-access',
+          refresh: 'new-refresh',
+        }),
+      });
+    } else {
+      expect(outputs).not.toContain('refreshed_auth_path');
+      expect(readdirSync(cwd).some(name => name.startsWith('pi-oauth-'))).toBe(false);
+    }
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

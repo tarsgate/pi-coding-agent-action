@@ -784,7 +784,23 @@ For a provider you sign in to with Pi's `/login`, use `auth` instead of `token`.
     auth: ${{ secrets.OPENAI_AUTH_FRAGMENT }}
 ```
 
-Pi can refresh the access token during the run. The action keeps credentials in memory: it does not change the runner's `auth.json` or update the GitHub secret. If Pi receives a different refresh token during a run, the action emits an `[auth]` warning in the workflow log without printing either token. The current run can continue, but before the next run, sign in again with `/login` and replace the secret used by `auth`. Revocation outside the run cannot trigger this warning. Avoid sharing rotating credentials between concurrent runs or with your local session.
+When Pi refreshes the supplied OAuth entry, the action automatically writes the latest entry (in the same JSON format as `auth`) to a private temporary file under `RUNNER_TEMP` at step exit, even if the agent failed after refreshing. The `refreshed_auth_path` output contains **only the path**. If `auth` is absent or unchanged, no file or output is produced. The action does not modify `~/.pi/agent/auth.json` or update your GitHub secret.
+
+To reuse a rotating credential, save the file back to its secret in a final step **in the same job**. For example, give the action step `id: pi`, set the job's `environment: epi`, and store `OPENAI_AUTH_FRAGMENT` in that environment. Serialize workflows that use the credential so the next job reads the environment secret after write-back. In a trusted workflow, supply a token with **Environments: write** for this repository only to the save step:
+
+```yaml
+- name: Save refreshed OAuth credential
+  if: ${{ always() && steps.pi.outputs.refreshed_auth_path != '' }}
+  shell: bash
+  env:
+    GH_TOKEN: ${{ secrets.EPI_SECRET_WRITE_TOKEN }}
+    AUTH_FILE: ${{ steps.pi.outputs.refreshed_auth_path }}
+  run: |
+    trap 'rm -f -- "$AUTH_FILE"' EXIT
+    gh secret set OPENAI_AUTH_FRAGMENT --env epi --repo "$GITHUB_REPOSITORY" < "$AUTH_FILE"
+```
+
+Never print the file or upload it as an artifact. If write-back fails after the refresh token rotates, sign in again with `/login` and replace the secret before the next run.
 
 ### Using Outputs in Downstream Jobs
 
@@ -1049,6 +1065,7 @@ The action exposes the following outputs, which can be consumed by downstream st
 | `input_tokens`       | Number of input tokens consumed (omitted if unavailable)                                                                                                                                                                                                                                                                                     | `1500`                                     |
 | `output_tokens`      | Number of output tokens generated (omitted if unavailable)                                                                                                                                                                                                                                                                                   | `800`                                      |
 | `response`           | The main agent response text (or error message on failure). Identical to the posted comment body — with `collapse_intermediate_output`, intermediate messages appear inside a `<details>` block                                                                                                                                              | `Here is the fix for the bug...`           |
+| `refreshed_auth_path` | Same-job path to the private JSON file when the supplied OAuth entry changed. Delete after use; never upload it. | `$RUNNER_TEMP/pi-oauth-…/auth.json` |
 | `session_html_path`  | Path to the exported session HTML file (when `export_session_html` is enabled, or when `share_session` is enabled)                                                                                                                                                                                                                           | `/tmp/pi-session-html/session.html`        |
 | `session_jsonl_path` | Path to the exported session JSONL file (when `export_session_jsonl` is enabled)                                                                                                                                                                                                                                                             | `/tmp/pi-session-jsonl/session.jsonl`      |
 | `share_url`          | Shareable session link. GitHub provider: a viewer link (`https://pi.dev/session/#<gistId>`, or `<PI_SHARE_VIEWER_URL>#<gistId>` when the env var is set). Opengist provider: a self-rendering raw-HTML URL on the instance (or `<viewer>#<gistPageUrl>` when `PI_SHARE_VIEWER_URL` points at a custom viewer). When `share_session` succeeds | `https://pi.dev/session/#abc123def456`     |

@@ -163,11 +163,11 @@ export class Agent {
     // ready() rather than in the constructor.
     const { provider, oauthCredential } = this.config;
     if (oauthCredential) {
-      // Let the provider refresh OAuth tokens normally, without persisting a CI secret.
       const credentials = await RunOAuthCredentialStore.create(
         provider,
         oauthCredential,
-        this.logger
+        this.logger,
+        this.config.onOAuthCredential
       );
       this.modelRuntime = await ModelRuntime.create({ credentials });
     } else {

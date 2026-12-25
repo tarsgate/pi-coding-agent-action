@@ -18,6 +18,7 @@ import { RealGitAdapter } from './adapters/git-adapter';
 import { createRealPiAgent } from './adapters/pi-agent-adapter';
 import { gatherActionsConfig, parseBooleanInput } from './adapters/config';
 import { resolveRunTarget } from './target';
+import { captureRefreshedAuth } from './adapters/refreshed-auth';
 import { ActionsOutputSink } from './adapters/output-sink';
 import {
   createGitHubPlatformProvider,
@@ -202,6 +203,7 @@ export async function run() {
     updateCommentValue
   );
 
+  const exportAuth = captureRefreshedAuth(config);
   const orchestrator = new ActionOrchestrator(
     config,
     coreAdapter, // CoreAdapter extends Logger
@@ -211,7 +213,11 @@ export async function run() {
     platformProvider
   );
 
-  await orchestrator.execute();
+  try {
+    await orchestrator.execute();
+  } finally {
+    exportAuth?.();
+  }
 }
 
 run().catch(error => {

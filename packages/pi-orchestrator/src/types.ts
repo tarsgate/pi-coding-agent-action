@@ -264,6 +264,8 @@ export interface PiConfig extends DiffConfig {
   token: string;
   /** Run-scoped OAuth credential for `provider`, as an alternative to `token`. */
   oauthCredential?: OAuthCredential;
+  /** Observe the selected provider's latest OAuth entry for caller-managed persistence. */
+  onOAuthCredential?: (credential: OAuthCredential) => void;
   thinkingLevel: string;
   promptInput: string;
   extensions?: string[];

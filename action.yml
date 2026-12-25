@@ -22,7 +22,7 @@ inputs:
     required: false
 
   auth:
-    description: 'OAuth alternative to token. Supply the selected provider entry from Pi auth.json as a secret; do not set both auth and token.'
+    description: 'OAuth alternative to token. Supply the selected provider entry from Pi auth.json as a secret; do not set both auth and token. If it changes, see refreshed_auth_path.'
     required: false
 
   thinking_level:
@@ -184,6 +184,8 @@ runs:
   main: 'dist/index.js'
 
 outputs:
+  refreshed_auth_path:
+    description: 'Same-job path to the refreshed auth JSON, only when the supplied OAuth entry changed. Delete after use; never upload it.'
   response:
     description: 'The main agent response text'
   success:
