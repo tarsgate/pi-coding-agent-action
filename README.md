@@ -786,18 +786,18 @@ For a provider you sign in to with Pi's `/login`, use `auth` instead of `token`.
 
 When Pi refreshes the supplied OAuth entry, the action automatically writes the latest entry (in the same JSON format as `auth`) to a private temporary file under `RUNNER_TEMP` at step exit, even if the agent failed after refreshing. The `refreshed_auth_path` output contains **only the path**. If `auth` is absent or unchanged, no file or output is produced. The action does not modify `~/.pi/agent/auth.json` or update your GitHub secret.
 
-To reuse a rotating credential, save the file back to its secret in a final step **in the same job**. For example, give the action step `id: pi`, set the job's `environment: epi`, and store `OPENAI_AUTH_FRAGMENT` in that environment. Serialize workflows that use the credential so the next job reads the environment secret after write-back. In a trusted workflow, supply a token with **Environments: write** for this repository only to the save step:
+To reuse a rotating credential, save the file back to its secret in a final step **in the same job**. For example, give the action step `id: pi`, set the job's `environment: pi` (or use your own environment name), and store `OPENAI_AUTH_FRAGMENT` in that environment. Use the same environment name with `--env` below. Serialize workflows that use the credential so the next job reads the environment secret after write-back. In a trusted workflow, supply a token with **Environments: write** for this repository only to the save step:
 
 ```yaml
 - name: Save refreshed OAuth credential
   if: ${{ always() && steps.pi.outputs.refreshed_auth_path != '' }}
   shell: bash
   env:
-    GH_TOKEN: ${{ secrets.EPI_SECRET_WRITE_TOKEN }}
+    GH_TOKEN: ${{ secrets.PI_SECRET_WRITE_TOKEN }}
     AUTH_FILE: ${{ steps.pi.outputs.refreshed_auth_path }}
   run: |
     trap 'rm -f -- "$AUTH_FILE"' EXIT
-    gh secret set OPENAI_AUTH_FRAGMENT --env epi --repo "$GITHUB_REPOSITORY" < "$AUTH_FILE"
+    gh secret set OPENAI_AUTH_FRAGMENT --env pi --repo "$GITHUB_REPOSITORY" < "$AUTH_FILE"
 ```
 
 Never print the file or upload it as an artifact. If write-back fails after the refresh token rotates, sign in again with `/login` and replace the secret before the next run.
